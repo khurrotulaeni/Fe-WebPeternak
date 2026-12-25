@@ -13,64 +13,75 @@ import PengaduanPage from './pages/PengaduanPage';
 import LoginPage from './pages/LoginPage';
 
 import PDashboard from './pages/peternak/PDashboard';
-import PHewan from './pages/peternak/PHewan';
+import PHewan, { type Hewan } from './pages/peternak/PHewan';
 import PUnggah from './pages/peternak/PUnggah';
 
 function App() {
   const [activePage, setActivePage] = useState(() => {
-  return localStorage.getItem('qurbankan_active_page') || 'dashboard';
-});
+    return localStorage.getItem('qurbankan_active_page') || 'dashboard';
+  });
+
   const [userRole, setUserRole] = useState<'admin' | 'peternak' | null>(() => {
-  const savedRole = localStorage.getItem('qurbankan_user_role');
+    const savedRole = localStorage.getItem('qurbankan_user_role');
 
-  if (savedRole === 'admin' || savedRole === 'peternak') {
-    return savedRole;
-  }
+    if (savedRole === 'admin' || savedRole === 'peternak') {
+      return savedRole;
+    }
 
-  return null;
-});
+    return null;
+  });
 
+  // Menyimpan data hewan yang sedang diperbaiki
+  const [hewanDiedit, setHewanDiedit] = useState<Hewan | null>(null);
+
+  // LOGOUT
   const handleLogout = () => {
-  localStorage.removeItem('qurbankan_user_role');
-  localStorage.removeItem('qurbankan_active_page');
+    localStorage.removeItem('qurbankan_user_role');
+    localStorage.removeItem('qurbankan_active_page');
 
-  setUserRole(null);
-  setActivePage('dashboard');
-};
+    setUserRole(null);
+    setActivePage('dashboard');
+    setHewanDiedit(null);
+  };
 
+  // NAVIGASI
   const handleNavigate = (page: string) => {
-  localStorage.setItem('qurbankan_active_page', page);
-  setActivePage(page);
-};
+    localStorage.setItem('qurbankan_active_page', page);
+    setActivePage(page);
+  };
 
   // LOGIN
   if (!userRole) {
-  return (
-    <LoginPage
-      onLogin={(role) => {
-        localStorage.setItem('qurbankan_user_role', role);
-        setUserRole(role);
-      }}
-    />
-  );
-}
-  
+    return (
+      <LoginPage
+        onLogin={(role) => {
+          localStorage.setItem('qurbankan_user_role', role);
+          setUserRole(role);
+        }}
+      />
+    );
+  }
+
   // HALAMAN PETERNAK
   if (userRole === 'peternak') {
     return (
       <div style={{ minHeight: '100vh', background: '#F6F8F7' }}>
-        <header style={{
-          background: '#145331',
-          color: 'white',
-          padding: '18px 30px',
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 15,
-          }}>
+        <header
+          style={{
+            background: '#145331',
+            color: 'white',
+            padding: '18px 30px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 15,
+            }}
+          >
             <div>
               <h2 style={{ margin: 0 }}>QURBANKAN</h2>
               <small>Portal Peternak</small>
@@ -81,12 +92,14 @@ function App() {
             </button>
           </div>
 
-          <nav style={{
-            display: 'flex',
-            gap: 10,
-            marginTop: 20,
-            flexWrap: 'wrap',
-          }}>
+          <nav
+            style={{
+              display: 'flex',
+              gap: 10,
+              marginTop: 20,
+              flexWrap: 'wrap',
+            }}
+          >
             {[
               ['dashboard', 'Beranda'],
               ['hewan', 'Hewan Saya'],
@@ -94,7 +107,13 @@ function App() {
             ].map(([id, nama]) => (
               <button
                 key={id}
-                onClick={() => handleNavigate(id)}
+                onClick={() => {
+                  if (id === 'unggah') {
+                    setHewanDiedit(null);
+                  }
+
+                  handleNavigate(id);
+                }}
                 style={{
                   padding: '10px 18px',
                   border: 'none',
@@ -111,15 +130,40 @@ function App() {
         </header>
 
         <main style={{ padding: 25 }}>
+          {/* BERANDA */}
           {activePage === 'dashboard' && (
-            <PDashboard onUnggah={() => handleNavigate('unggah')} />
+            <PDashboard
+              onUnggah={() => {
+                setHewanDiedit(null);
+                handleNavigate('unggah');
+              }}
+            />
           )}
 
+          {/* HEWAN SAYA */}
           {activePage === 'hewan' && (
-            <PHewan onUnggah={() => handleNavigate('unggah')} />
+            <PHewan
+              onUnggah={() => {
+                setHewanDiedit(null);
+                handleNavigate('unggah');
+              }}
+              onPerbaiki={(item) => {
+                setHewanDiedit(item);
+                handleNavigate('unggah');
+              }}
+            />
           )}
 
-          {activePage === 'unggah' && <PUnggah />}
+          {/* UNGGAH / PERBAIKI HEWAN */}
+          {activePage === 'unggah' && (
+            <PUnggah
+              data={hewanDiedit}
+              onSelesai={() => {
+                setHewanDiedit(null);
+                handleNavigate('hewan');
+              }}
+            />
+          )}
         </main>
       </div>
     );
