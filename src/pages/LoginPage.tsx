@@ -1,160 +1,55 @@
+import { useState, type FormEvent } from 'react';
 
-import { useState } from 'react';
+import AuthLayout, { Field } from '../components/auth/AuthLayout';
+import { authStyles } from '../components/auth/authStyles';
+import { login, type User } from '../services/auth';
 
 type LoginPageProps = {
-  onLogin: (role: 'admin' | 'peternak') => void;
+  onLogin: (user: User) => void;
+  onRegister: () => void;
 };
 
-export default function LoginPage({ onLogin }: LoginPageProps) {
-  const [role, setRole] = useState<'admin' | 'peternak'>('admin');
+export default function LoginPage({ onLogin, onRegister }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
+    setError('');
+    setLoading(true);
 
-    if (!email.includes('@') || password.length < 8) {
-      setError('Email atau kata sandi tidak valid.');
-      return;
+    try {
+      onLogin(await login(email.trim(), password));
+    } catch (err) {
+      setError((err as Error).message);
+      setLoading(false);
     }
-
-    onLogin(role);
-  };
-
-  const styles = {
-    container: {
-      minHeight: '100vh',
-      display: 'flex',
-      background: '#F6F8F7',
-    } as React.CSSProperties,
-    left: {
-      width: '50%',
-      background: '#145331',
-      color: 'white',
-      padding: '70px',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-    } as React.CSSProperties,
-    right: {
-      width: '50%',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: '30px',
-    } as React.CSSProperties,
-    card: {
-      width: '100%',
-      maxWidth: '420px',
-      background: 'white',
-      padding: '35px',
-      borderRadius: '14px',
-      boxShadow: '0 4px 20px #00000010',
-    } as React.CSSProperties,
-    input: {
-      width: '100%',
-      padding: '12px',
-      border: '1px solid #ddd',
-      borderRadius: '8px',
-      boxSizing: 'border-box',
-      marginTop: '8px',
-    } as React.CSSProperties,
-    button: {
-      flex: 1,
-      padding: '12px',
-      border: '1px solid #ddd',
-      borderRadius: '8px',
-      cursor: 'pointer',
-    } as React.CSSProperties,
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.left}>
-        <h2>QURBANKAN</h2>
+    <AuthLayout>
+      <form onSubmit={handleLogin}>
+        <h1 className="text-2xl font-bold">Masuk</h1>
+        <p style={{ color: '#777' }}>Masuk dengan akun QURBANKAN.</p>
 
-        <h1 style={{ fontSize: '42px', lineHeight: 1.3 }}>
-          {role === 'admin'
-            ? 'Pusat Pengelolaan Marketplace Hewan Qurban'
-            : 'Jual Hewan Qurban Terbaikmu'}
-        </h1>
+        <Field label="Email" type="email" required autoComplete="email"
+          value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="Kata Sandi" type="password" required minLength={6} autoComplete="current-password"
+          value={password} onChange={(e) => setPassword(e.target.value)} />
 
-        <p>
-          {role === 'admin'
-            ? 'Pantau transaksi, verifikasi peternak, dan kelola marketplace.'
-            : 'Unggah foto dan data hewan, serta pantau kelayakan hewanmu.'}
+        {error && <p role="alert" style={{ color: 'red', fontSize: 13 }}>{error}</p>}
+
+        <button type="submit" disabled={loading} style={authStyles.primary}>
+          {loading ? 'Memproses...' : 'Masuk'}
+        </button>
+
+        <p style={{ fontSize: 13, textAlign: 'center', marginTop: 18 }}>
+          Belum punya akun peternak?{' '}
+          <button type="button" style={authStyles.link} onClick={onRegister}>Daftar</button>
         </p>
-      </div>
-
-      <div style={styles.right}>
-        <form style={styles.card} onSubmit={handleLogin}>
-          <h1>Masuk</h1>
-          <p style={{ color: '#777' }}>
-            Pilih peran untuk masuk ke QURBANKAN.
-          </p>
-
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '25px' }}>
-            {(['admin', 'peternak'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => {
-                  setRole(item);
-                  setError('');
-                }}
-                style={{
-                  ...styles.button,
-                  background: role === item ? '#145331' : 'white',
-                  color: role === item ? 'white' : '#333',
-                }}
-              >
-                {item === 'admin' ? 'Admin Pengelola' : 'Peternak'}
-              </button>
-            ))}
-          </div>
-
-          <label>Email</label>
-          <input
-            style={styles.input}
-            type="email"
-            placeholder="Masukkan email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <label style={{ display: 'block', marginTop: '18px' }}>
-            Kata Sandi
-          </label>
-          <input
-            style={styles.input}
-            type="password"
-            placeholder="Masukkan kata sandi"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          {error && (
-            <p style={{ color: 'red', fontSize: '13px' }}>{error}</p>
-          )}
-
-          <button
-            type="submit"
-            style={{
-              width: '100%',
-              padding: '13px',
-              marginTop: '25px',
-              background: '#145331',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-            }}
-          >
-            Masuk sebagai {role === 'admin' ? 'Admin' : 'Peternak'}
-          </button>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AuthLayout>
   );
 }
