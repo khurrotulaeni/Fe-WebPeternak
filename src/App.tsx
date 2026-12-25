@@ -17,7 +17,7 @@ import { clearToken, getToken, SESSION_EXPIRED_EVENT } from './services/api';
 import { getMe, type User } from './services/auth';
 
 import PDashboard from './pages/peternak/PDashboard';
-import PHewan from './pages/peternak/PHewan';
+import PHewan, { type Hewan } from './pages/peternak/PHewan';
 import PUnggah from './pages/peternak/PUnggah';
 
 function App() {
@@ -28,8 +28,13 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(() => getToken() !== null);
 
-  // Halaman aktif
-  const [activePage, setActivePage] = useState('dashboard');
+  // Halaman aktif (diingat saat halaman dimuat ulang)
+  const [activePage, setActivePage] = useState(
+    () => localStorage.getItem('qurbankan_active_page') || 'dashboard'
+  );
+
+  // Menyimpan data hewan yang sedang diperbaiki
+  const [hewanDiedit, setHewanDiedit] = useState<Hewan | null>(null);
 
   // Pulihkan sesi saat halaman dimuat ulang
   useEffect(() => {
@@ -49,16 +54,24 @@ function App() {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired);
   }, []);
 
+  // Kembali ke beranda dengan keadaan bersih
+  const resetPage = () => {
+    localStorage.removeItem('qurbankan_active_page');
+    setActivePage('dashboard');
+    setHewanDiedit(null);
+  };
+
   // Logout
   const handleLogout = () => {
     clearToken();
     setUser(null);
-    setActivePage('dashboard');
+    resetPage();
     setAuthPage('login');
   };
 
   // Navigasi halaman
   const handleNavigate = (page: string) => {
+    localStorage.setItem('qurbankan_active_page', page);
     setActivePage(page);
   };
 
@@ -86,8 +99,8 @@ function App() {
       <LoginPage
         onRegister={() => setAuthPage('register')}
         onLogin={(loggedIn) => {
+          resetPage();
           setUser(loggedIn);
-          setActivePage('dashboard');
         }}
       />
     );
@@ -149,7 +162,13 @@ function App() {
             ].map(([id, nama]) => (
               <button
                 key={id}
-                onClick={() => handleNavigate(id)}
+                onClick={() => {
+                  if (id === 'unggah') {
+                    setHewanDiedit(null);
+                  }
+
+                  handleNavigate(id);
+                }}
                 style={{
                   padding: '10px 18px',
                   border: 'none',
@@ -168,19 +187,40 @@ function App() {
         </header>
 
         <main style={{ padding: 25 }}>
+          {/* BERANDA */}
           {activePage === 'dashboard' && (
             <PDashboard
-              onUnggah={() => handleNavigate('unggah')}
+              onUnggah={() => {
+                setHewanDiedit(null);
+                handleNavigate('unggah');
+              }}
             />
           )}
 
+          {/* HEWAN SAYA */}
           {activePage === 'hewan' && (
             <PHewan
-              onUnggah={() => handleNavigate('unggah')}
+              onUnggah={() => {
+                setHewanDiedit(null);
+                handleNavigate('unggah');
+              }}
+              onPerbaiki={(item) => {
+                setHewanDiedit(item);
+                handleNavigate('unggah');
+              }}
             />
           )}
 
-          {activePage === 'unggah' && <PUnggah />}
+          {/* UNGGAH / PERBAIKI HEWAN */}
+          {activePage === 'unggah' && (
+            <PUnggah
+              data={hewanDiedit}
+              onSelesai={() => {
+                setHewanDiedit(null);
+                handleNavigate('hewan');
+              }}
+            />
+          )}
         </main>
       </div>
     );

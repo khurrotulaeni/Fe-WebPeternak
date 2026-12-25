@@ -1,12 +1,91 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Image as ImageIcon } from 'lucide-react';
+
+export type StatusHewan =
+  | 'Tayang'
+  | 'Menunggu'
+  | 'Pending'
+  | 'Upload Ulang'
+  | 'Terjual';
+
+export type HasilFoto = {
+  foto_ke: number;
+  nama_file: string;
+  spesies: string;
+  spesies_confidence: number;
+  kondisi: string | null;
+  kondisi_confidence: number | null;
+  status: string;
+};
+
+export type HasilPrediksi = {
+  message: string;
+  jumlah_gambar: number;
+  hasil_per_foto: HasilFoto[];
+  kesimpulan_akhir: {
+    spesies: string | null;
+    status: string;
+    bisa_upload_marketplace: boolean;
+    keterangan: string;
+  };
+};
+
+export type Hewan = {
+  id: number;
+  nama: string;
+  jenis: string;
+  kelamin: string;
+  usia: string;
+  bobot: string;
+  lokasi: string;
+  harga: string;
+  status: StatusHewan;
+  keterangan: string;
+
+  ras?: string;
+  usiaTahun?: string;
+  usiaBulan?: string;
+  kondisi?: string;
+  foto?: string[];
+  check?: boolean[];
+  hasilPrediksi?: HasilPrediksi | null;
+};
 
 type Props = {
   onUnggah: () => void;
+  onPerbaiki: (item: Hewan) => void;
 };
 
-export default function PHewan({ onUnggah }: Props) {
+export const STORAGE_KEY = 'qurbankan_peternak_hewan';
+
+const NAMA_DUMMY = [
+  'Sapi Limousin #1',
+  'Kambing #5',
+  'Sapi Bali #9',
+  'Kambing Etawa #13',
+];
+
+export default function PHewan({ onUnggah, onPerbaiki }: Props) {
   const [tab, setTab] = useState('Semua');
+
+  const [hewan, setHewan] = useState<Hewan[]>(() => {
+    try {
+      const data = JSON.parse(
+        localStorage.getItem(STORAGE_KEY) || '[]'
+      ) as Hewan[];
+
+      return data.filter(
+        (item) => !NAMA_DUMMY.includes(item.nama)
+      );
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(hewan));
+  }, [hewan]);
 
   const tabs = [
     'Semua',
@@ -17,112 +96,158 @@ export default function PHewan({ onUnggah }: Props) {
     'Terjual',
   ];
 
-  const hewan = [
-    {
-      nama: 'Sapi Limousin',
-      jenis: 'Sapi',
-      kelamin: 'Jantan',
-      usia: '2 tahun',
-      bobot: '450 kg',
-      lokasi: 'Brebes, Jawa Tengah',
-      harga: 'Rp25.000.000',
-      status: 'Tayang',
-    },
-    {
-      nama: 'Kambing Etawa',
-      jenis: 'Kambing',
-      kelamin: 'Jantan',
-      usia: '1 tahun',
-      bobot: '65 kg',
-      lokasi: 'Tegal, Jawa Tengah',
-      harga: 'Rp4.500.000',
-      status: 'Menunggu',
-    },
-    {
-      nama: 'Sapi PO',
-      jenis: 'Sapi',
-      kelamin: 'Betina',
-      usia: '1 tahun',
-      bobot: '280 kg',
-      lokasi: 'Brebes, Jawa Tengah',
-      harga: 'Rp15.000.000',
-      status: 'Pending',
-    },
-    {
-      nama: 'Kambing Jawa',
-      jenis: 'Kambing',
-      kelamin: 'Jantan',
-      usia: '8 bulan',
-      bobot: '35 kg',
-      lokasi: 'Tegal, Jawa Tengah',
-      harga: 'Rp2.500.000',
-      status: 'Upload Ulang',
-    },
-  ];
-
-  const warnaStatus: Record<string, string> = {
+  const warnaStatus: Record<StatusHewan, string> = {
     Tayang: '#DDF4E5',
-    Menunggu: '#FFF0D1',
-    Pending: '#FDE5E5',
-    'Upload Ulang': '#E8EDFF',
+    Menunggu: '#E8EDFF',
+    Pending: '#FFF0D1',
+    'Upload Ulang': '#FDE5E5',
     Terjual: '#EEEEEE',
+  };
+
+  const teksStatus: Record<StatusHewan, string> = {
+    Tayang: 'Tayang di marketplace',
+    Menunggu: 'Menunggu verifikasi',
+    Pending: 'Pending (belum layak)',
+    'Upload Ulang': 'Perlu upload ulang',
+    Terjual: 'Terjual',
   };
 
   const daftarHewan = hewan.filter(
     (item) => tab === 'Semua' || item.status === tab
   );
 
+  const handleHapus = (item: Hewan) => {
+    const konfirmasi = window.confirm(
+      `Apakah kamu yakin ingin menghapus ${item.nama}?`
+    );
+
+    if (!konfirmasi) return;
+
+    setHewan((prev) =>
+      prev.filter((hewanItem) => hewanItem.id !== item.id)
+    );
+
+    alert(`${item.nama} berhasil dihapus.`);
+  };
+
+  const handleKirim = (item: Hewan) => {
+    const konfirmasi = window.confirm(
+      `Ajukan ${item.nama} untuk proses verifikasi?`
+    );
+
+    if (!konfirmasi) return;
+
+    setHewan((prev) =>
+      prev.map((hewanItem) =>
+        hewanItem.id === item.id
+          ? {
+              ...hewanItem,
+              status: 'Menunggu',
+              keterangan:
+                'Hewan diajukan dan menunggu verifikasi Admin.',
+            }
+          : hewanItem
+      )
+    );
+
+    alert('Hewan berhasil diajukan untuk verifikasi Admin.');
+  };
+
+  const tombolStyle = {
+    border: 'none',
+    borderRadius: 9,
+    padding: '9px 13px',
+    fontSize: 11,
+    fontWeight: 600,
+    cursor: 'pointer',
+  };
+
   return (
-    <div style={{ padding: 25, background: '#F6F8F7', minHeight: '100vh' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: '#F7F6FC',
+        padding: '28px 30px',
+        boxSizing: 'border-box',
+      }}
+    >
       {/* HEADER */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 25,
-        flexWrap: 'wrap',
-        gap: 15,
-      }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 15,
+          marginBottom: 18,
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0, color: '#145331' }}>Hewan Saya</h2>
-          <p style={{ color: '#777', marginBottom: 0 }}>
-            Kelola dan pantau status hewan ternak milikmu.
+          <h2
+            style={{
+              margin: 0,
+              color: '#145331',
+              fontSize: 24,
+              fontWeight: 750,
+            }}
+          >
+            Hewan Saya
+          </h2>
+
+          <p
+            style={{
+              color: '#858585',
+              fontSize: 12,
+              margin: '5px 0 0',
+            }}
+          >
+            Pantau status setiap hewan yang kamu unggah.
           </p>
         </div>
 
         <button
           onClick={onUnggah}
           style={{
-          background: '#145331',
-          color: 'white',
-          border: 'none',
-          padding: '12px 20px',
-          borderRadius: 8,
-          cursor: 'pointer',
-        }}
-          >
-          + Unggah Hewan
+            background: '#145331',
+            color: 'white',
+            border: 'none',
+            padding: '12px 19px',
+            borderRadius: 11,
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          + Unggah hewan
         </button>
       </div>
 
       {/* FILTER STATUS */}
-      <div style={{
-        display: 'flex',
-        gap: 10,
-        flexWrap: 'wrap',
-        marginBottom: 22,
-      }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'wrap',
+          marginBottom: 16,
+        }}
+      >
         {tabs.map((item) => (
           <button
             key={item}
             onClick={() => setTab(item)}
             style={{
-              padding: '9px 16px',
-              borderRadius: 8,
-              border: '1px solid #ddd',
+              padding: '9px 15px',
+              borderRadius: 30,
+              border:
+                tab === item
+                  ? '1px solid #145331'
+                  : '1px solid #E5E5EA',
               background: tab === item ? '#145331' : 'white',
-              color: tab === item ? 'white' : '#555',
+              color: tab === item ? 'white' : '#333',
+              fontSize: 11,
+              fontWeight: 600,
               cursor: 'pointer',
+              transition: '0.2s',
             }}
           >
             {item}
@@ -132,107 +257,257 @@ export default function PHewan({ onUnggah }: Props) {
 
       {/* DAFTAR HEWAN */}
       {daftarHewan.length === 0 ? (
-        <div style={{
-          background: 'white',
-          padding: 35,
-          borderRadius: 12,
-          textAlign: 'center',
-          color: '#777',
-        }}>
-          Belum ada hewan pada kategori ini.
+        <div
+          style={{
+            background: 'white',
+            padding: 40,
+            borderRadius: 14,
+            textAlign: 'center',
+            color: '#888',
+            border: '1px solid #EEEEEE',
+          }}
+        >
+          <ImageIcon size={30} color="#A0AAA4" />
+
+          <p>
+            {tab === 'Semua'
+              ? 'Belum ada hewan yang diunggah.'
+              : `Belum ada hewan dengan status ${tab}.`}
+          </p>
+
+          {tab === 'Semua' && (
+            <button
+              onClick={onUnggah}
+              style={{
+                ...tombolStyle,
+                background: '#145331',
+                color: 'white',
+                marginTop: 8,
+              }}
+            >
+              + Unggah Hewan
+            </button>
+          )}
         </div>
       ) : (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-          gap: 20,
-        }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns:
+              'repeat(auto-fill, minmax(245px, 1fr))',
+            gap: 14,
+            alignItems: 'start',
+          }}
+        >
           {daftarHewan.map((item) => (
-            <div key={item.nama} style={{
-              background: 'white',
-              borderRadius: 12,
-              overflow: 'hidden',
-              border: '1px solid #eee',
-            }}>
-              {/* FOTO */}
-              <div style={{
-                height: 170,
-                background: '#E9EFEB',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                color: '#888',
-              }}>
-                Foto Hewan
+            <div
+              key={item.id}
+              style={{
+                background: 'white',
+                borderRadius: 15,
+                padding: 11,
+                border: '1px solid #EEEEF1',
+                boxShadow: '0 2px 5px rgba(0,0,0,0.04)',
+                minWidth: 0,
+                boxSizing: 'border-box',
+              }}
+            >
+              {/* FOTO HEWAN */}
+              <div
+                style={{
+                  height: 178,
+                  width: '100%',
+                  background: '#D6E9E0',
+                  borderRadius: 11,
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  overflow: 'hidden',
+                }}
+              >
+                {item.foto && item.foto.length > 0 ? (
+                  <img
+                    src={item.foto[0]}
+                    alt={item.nama}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 5,
+                      color: '#888',
+                    }}
+                  >
+                    <ImageIcon size={23} strokeWidth={1.8} />
+                    <span style={{ fontSize: 11 }}>
+                      Belum ada foto
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div style={{ padding: 18 }}>
-                {/* NAMA DAN STATUS */}
-                <div style={{
+              {/* NAMA DAN STATUS */}
+              <div
+                style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                }}>
-                  <b style={{ color: '#145331' }}>{item.nama}</b>
+                  alignItems: 'flex-start',
+                  gap: 6,
+                  marginTop: 11,
+                }}
+              >
+                <b
+                  style={{
+                    color: '#17212B',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {item.nama}
+                </b>
 
-                  <span style={{
+                <span
+                  style={{
                     background: warnaStatus[item.status],
-                    padding: '5px 9px',
+                    color: '#34443B',
+                    padding: '4px 8px',
                     borderRadius: 20,
-                    fontSize: 11,
+                    fontSize: 9,
+                    fontWeight: 600,
                     whiteSpace: 'nowrap',
-                  }}>
-                    {item.status}
-                  </span>
-                </div>
+                    flexShrink: 0,
+                  }}
+                >
+                  {teksStatus[item.status]}
+                </span>
+              </div>
 
-                {/* INFORMASI HEWAN */}
-                <div style={{
+              {/* INFORMASI HEWAN */}
+              <div
+                style={{
                   color: '#777',
-                  fontSize: 13,
-                  lineHeight: 1.8,
-                  marginTop: 12,
-                }}>
-                  <div>{item.jenis} • {item.kelamin}</div>
-                  <div>Usia: {item.usia}</div>
-                  <div>Bobot: {item.bobot}</div>
-                  <div>Lokasi: {item.lokasi}</div>
+                  fontSize: 10,
+                  lineHeight: 1.9,
+                  marginTop: 4,
+                }}
+              >
+                <div>
+                  {item.jenis} • {item.kelamin} • {item.usia} • {item.bobot} kg
                 </div>
 
-                <h3 style={{
-                  color: '#145331',
-                  marginBottom: 15,
-                }}>
-                  {item.harga}
-                </h3>
+                {item.ras && <div>Ras: {item.ras}</div>}
 
-                {/* TOMBOL */}
-                <div style={{
+                <div>{item.lokasi}</div>
+              </div>
+
+              {/* HARGA */}
+              <div
+                style={{
+                  color: '#145331',
+                  fontSize: 14,
+                  fontWeight: 750,
+                  marginTop: 5,
+                }}
+              >
+                Rp {Number(item.harga).toLocaleString('id-ID')}
+              </div>
+
+              {/* KETERANGAN */}
+              {item.keterangan && (
+                <div
+                  style={{
+                    background: '#FFF2D5',
+                    color: '#80642C',
+                    padding: '9px 10px',
+                    borderRadius: 10,
+                    fontSize: 9,
+                    lineHeight: 1.6,
+                    marginTop: 9,
+                  }}
+                >
+                  {item.keterangan}
+                </div>
+              )}
+
+              {/* TOMBOL AKSI */}
+              <div
+                style={{
                   display: 'flex',
-                  gap: 8,
+                  gap: 7,
                   flexWrap: 'wrap',
-                }}>
-                  {(item.status === 'Pending' ||
-                    item.status === 'Upload Ulang') && (
-                    <button className="btn dk sm">
+                  marginTop: 9,
+                }}
+              >
+                {item.status === 'Pending' && (
+                  <>
+                    <button
+                      onClick={() => onPerbaiki(item)}
+                      style={{
+                        ...tombolStyle,
+                        background: '#145331',
+                        color: 'white',
+                      }}
+                    >
                       Perbaiki
                     </button>
-                  )}
 
-                  {item.status === 'Pending' && (
-                    <button className="btn mt sm">
-                      Kirim ke Marketplace
+                    <button
+                      onClick={() => handleKirim(item)}
+                      style={{
+                        ...tombolStyle,
+                        background: '#D9F5E8',
+                        color: '#145331',
+                      }}
+                    >
+                      Kirim ke marketplace
                     </button>
-                  )}
 
-                  {(item.status === 'Pending' ||
-                    item.status === 'Upload Ulang') && (
-                    <button className="btn bad sm">
+                    <button
+                      onClick={() => handleHapus(item)}
+                      style={{
+                        ...tombolStyle,
+                        background: '#FCE5E5',
+                        color: '#A33A3A',
+                      }}
+                    >
                       Hapus
                     </button>
-                  )}
-                </div>
+                  </>
+                )}
+
+                {item.status === 'Upload Ulang' && (
+                  <>
+                    <button
+                      onClick={() => onPerbaiki(item)}
+                      style={{
+                        ...tombolStyle,
+                        background: '#145331',
+                        color: 'white',
+                      }}
+                    >
+                      Perbaiki & upload ulang
+                    </button>
+
+                    <button
+                      onClick={() => handleHapus(item)}
+                      style={{
+                        ...tombolStyle,
+                        background: '#FCE5E5',
+                        color: '#A33A3A',
+                      }}
+                    >
+                      Hapus
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}
