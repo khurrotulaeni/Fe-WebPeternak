@@ -138,14 +138,40 @@ function App() {
             }}
           >
             <div>
-              <h2 style={{ margin: 0 }}>QURBANKAN</h2>
-              <small>Portal Peternak</small>
-            </div>
+          <h2 style={{ margin: 0 }}>QURBANKAN</h2>
+          <small>Portal Peternak</small>
+        </div>
 
-            <button onClick={handleLogout}>
-              Keluar
-            </button>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 15,
+          }}
+        >
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontWeight: 600 }}>
+              {user.name}
+            </div>
+            <small>Peternak</small>
           </div>
+
+          <button
+            onClick={handleLogout}
+            style={{
+              padding: '9px 16px',
+              background: 'white',
+              color: '#145331',
+              border: 'none',
+              borderRadius: 7,
+              cursor: 'pointer',
+              fontWeight: 600,
+            }}
+          >
+            Keluar
+          </button>
+        </div>
+      </div>
 
           <nav
             style={{
@@ -232,6 +258,7 @@ function App() {
       activePage={activePage}
       onNavigate={handleNavigate}
       onLogout={handleLogout}
+      user={user}
     >
       {activePage === 'dashboard' && <DashboardPage />}
       {activePage === 'pesanan' && <PesananPage />}

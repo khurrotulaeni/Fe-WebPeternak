@@ -8,13 +8,18 @@ type AdminLayoutProps = {
   onNavigate: (page: string) => void;
   onLogout: () => void;
   children: ReactNode;
+  user: {
+    name: string;
+    role: string;
+  };
 };
 
 export default function AdminLayout({
   activePage,
   onNavigate,
   onLogout,
-  children
+  children,
+  user,
 }: AdminLayoutProps) {
   return (
     <div className="flex min-h-screen w-full bg-[#F6F8F7] text-slate-800">
@@ -24,7 +29,10 @@ export default function AdminLayout({
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onLogout={onLogout} />
+        <Topbar
+          onLogout={onLogout}
+          user={user}
+        />
 
         <main className="w-full flex-1 px-5 py-5 lg:px-7 lg:py-6">
           {children}

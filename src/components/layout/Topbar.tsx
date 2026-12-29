@@ -3,9 +3,29 @@ import { Search, LogOut } from 'lucide-react';
 
 type TopbarProps = {
   onLogout: () => void;
+  user: {
+    name: string;
+    role: string;
+  };
 };
 
-export default function Topbar({ onLogout }: TopbarProps) {
+export default function Topbar({ onLogout, user }: TopbarProps) {
+  // Mengambil inisial nama pengguna
+  const initials = user.name
+    ?.trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join('') || 'AD';
+
+  // Menentukan label role
+  const roleLabel =
+    user.role === 'admin'
+      ? 'Admin Pengelola'
+      : user.role === 'farmer'
+        ? 'Peternak'
+        : user.role;
+
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-5 lg:px-7 flex items-center justify-between sticky top-0 z-20">
 
@@ -20,21 +40,21 @@ export default function Topbar({ onLogout }: TopbarProps) {
         />
       </div>
 
-      {/* Admin Profile */}
+      {/* User Profile */}
       <div className="flex items-center gap-3">
 
         <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-slate-50 transition-colors">
           <div className="w-9 h-9 rounded-full bg-[#145331] text-white flex items-center justify-center text-xs font-bold shadow-sm">
-            AP
+            {initials}
           </div>
 
           <div className="hidden sm:block text-left">
             <p className="text-[13px] font-semibold text-slate-800 leading-tight">
-              Khurrotul Aeny
+              {user.name}
             </p>
 
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Admin Pengelola
+              {roleLabel}
             </p>
           </div>
         </div>

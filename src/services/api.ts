@@ -1,4 +1,4 @@
-const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const BASE_URL = (import.meta.env.VITE_API_URL ?? 'https://pp1ql7l7-3000.asse.devtunnels.ms/').replace(/\/$/, '');
 const TOKEN_KEY = 'qurbankan_token';
 
 export const SESSION_EXPIRED_EVENT = 'qurbankan:session-expired';
