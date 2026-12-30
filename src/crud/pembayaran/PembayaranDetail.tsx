@@ -1,4 +1,5 @@
 
+import { useEffect } from 'react';
 import {
   X,
   Wallet,
@@ -28,6 +29,20 @@ export default function PembayaranDetail({
   data,
   onClose,
 }: PembayaranDetailProps) {
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [onClose]);
+
   const getStatusStyle = (status: string) => {
     switch (status) {
       case 'Berhasil':
@@ -42,9 +57,14 @@ export default function PembayaranDetail({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-lg">
-
+    <div
+      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between p-5 border-b">
           <div>
             <h2 className="font-bold text-base text-slate-900">
@@ -57,6 +77,7 @@ export default function PembayaranDetail({
 
           <button
             onClick={onClose}
+            title="Tutup"
             className="p-2 rounded-lg hover:bg-slate-100"
           >
             <X size={18} />
@@ -64,7 +85,6 @@ export default function PembayaranDetail({
         </div>
 
         <div className="p-5 space-y-4">
-
           <div className="bg-green-50 rounded-xl p-4 text-center">
             <Wallet className="mx-auto text-green-700 mb-2" size={25} />
 
@@ -84,7 +104,6 @@ export default function PembayaranDetail({
           </div>
 
           <div className="space-y-3">
-
             <div className="flex items-center gap-3">
               <Receipt size={17} className="text-slate-400" />
               <div>
@@ -112,7 +131,9 @@ export default function PembayaranDetail({
             <div className="flex items-center gap-3">
               <CreditCard size={17} className="text-slate-400" />
               <div>
-                <p className="text-xs text-slate-500">Metode Pembayaran</p>
+                <p className="text-xs text-slate-500">
+                  Metode Pembayaran
+                </p>
                 <p className="text-sm font-medium">{data.method}</p>
               </div>
             </div>
@@ -120,7 +141,9 @@ export default function PembayaranDetail({
             <div className="flex items-center gap-3">
               <Calendar size={17} className="text-slate-400" />
               <div>
-                <p className="text-xs text-slate-500">Tanggal Pembayaran</p>
+                <p className="text-xs text-slate-500">
+                  Tanggal Pembayaran
+                </p>
                 <p className="text-sm font-medium">{data.date}</p>
               </div>
             </div>
@@ -128,11 +151,12 @@ export default function PembayaranDetail({
             <div className="flex items-center gap-3">
               <ShieldCheck size={17} className="text-slate-400" />
               <div>
-                <p className="text-xs text-slate-500">Status Transaksi</p>
+                <p className="text-xs text-slate-500">
+                  Status Transaksi
+                </p>
                 <p className="text-sm font-medium">{data.status}</p>
               </div>
             </div>
-
           </div>
         </div>
 
@@ -144,7 +168,6 @@ export default function PembayaranDetail({
             Tutup
           </button>
         </div>
-
       </div>
     </div>
   );

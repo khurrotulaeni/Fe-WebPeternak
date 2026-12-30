@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Wallet,
   ShieldCheck,
@@ -13,33 +13,101 @@ import PembayaranDetail, {
   type PembayaranData,
 } from '../crud/pembayaran/PembayaranDetail';
 
-const STORAGE_KEY = 'qurbankan_pembayaran';
+import {
+  getAdminPayments,
+  type AdminPayment,
+  type PaymentStatus,
+} from '../services/payments';
 
-export default function PembayaranPage() {
-  const [payments] = useState<PembayaranData[]>(() => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) as PembayaranData[] : [];
-  } catch {
-    return [];
-  }
+const STATUS_LABEL: Record<PaymentStatus, string> = {
+  paid: 'Berhasil',
+  pending: 'Menunggu',
+  failed: 'Gagal',
+  expired: 'Gagal',
+  cancelled: 'Gagal',
+};
+
+const FILTERS = ['Semua', 'Berhasil', 'Dana Ditahan', 'Menunggu', 'Gagal'];
+
+const formatRupiah = (amount: number) =>
+  `Rp${amount.toLocaleString('id-ID')}`;
+
+const getAmount = (amount: string) =>
+  Number(amount.replace(/[^\d]/g, '')) || 0;
+
+const toRow = (payment: AdminPayment): PembayaranData => ({
+  id: String(payment.transactionId ?? payment.id),
+  order: payment.order?.orderNumber ?? String(payment.orderId),
+  buyer: payment.order?.buyer?.name ?? '-',
+  method: payment.paymentType ?? '-',
+  date: new Date(
+    payment.paidAt ?? payment.createdAt,
+  ).toLocaleDateString('id-ID'),
+  amount: formatRupiah(Number(payment.grossAmount) || 0),
+  status: STATUS_LABEL[payment.status] ?? 'Gagal',
 });
 
+const getStatusStyle = (status: string) => {
+  switch (status) {
+    case 'Berhasil':
+      return 'bg-green-100 text-green-700';
+    case 'Dana Ditahan':
+      return 'bg-blue-100 text-blue-700';
+    case 'Menunggu':
+      return 'bg-orange-100 text-orange-700';
+    default:
+      return 'bg-red-100 text-red-700';
+  }
+};
+
+export default function PembayaranPage() {
+  const [payments, setPayments] = useState<PembayaranData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('Semua');
-  const [detailData, setDetailData] = useState<PembayaranData | null>(null);
+  const [detailData, setDetailData] =
+    useState<PembayaranData | null>(null);
 
-  const filters = [
-    'Semua',
-    'Berhasil',
-    'Dana Ditahan',
-    'Menunggu',
-    'Gagal',
-  ];
+  useEffect(() => {
+    let mounted = true;
+
+    const fetchPayments = async () => {
+      try {
+        setLoading(true);
+        setError('');
+
+        const data = await getAdminPayments();
+
+        if (mounted) {
+          setPayments(Array.isArray(data) ? data.map(toRow) : []);
+        }
+      } catch (err) {
+        if (mounted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal memuat data pembayaran.',
+          );
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchPayments();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const filteredPayments = payments.filter((payment) => {
     const matchesFilter =
-      activeFilter === 'Semua' || payment.status === activeFilter;
+      activeFilter === 'Semua' ||
+      payment.status === activeFilter;
 
     const keyword = search.toLowerCase();
 
@@ -51,73 +119,46 @@ export default function PembayaranPage() {
     return matchesFilter && matchesSearch;
   });
 
-  const getAmount = (amount: string) => {
-    return Number(amount.replace(/[^\d]/g, '')) || 0;
-  };
+  const totalByStatus = (status: string) =>
+    payments
+      .filter((payment) => payment.status === status)
+      .reduce(
+        (total, payment) => total + getAmount(payment.amount),
+        0,
+      );
 
-  const formatRupiah = (amount: number) => {
-    return `Rp${amount.toLocaleString('id-ID')}`;
-  };
-
-  const totalDanaMasuk = payments
-    .filter((payment) => payment.status === 'Berhasil')
-    .reduce((total, payment) => total + getAmount(payment.amount), 0);
-
-  const totalDanaDitahan = payments
-    .filter((payment) => payment.status === 'Dana Ditahan')
-    .reduce((total, payment) => total + getAmount(payment.amount), 0);
-
-  const totalMenunggu = payments.filter(
-    (payment) => payment.status === 'Menunggu'
-  ).length;
-
-  const totalGagal = payments.filter(
-    (payment) => payment.status === 'Gagal'
-  ).length;
+  const countByStatus = (status: string) =>
+    payments.filter((payment) => payment.status === status).length;
 
   const summary = [
     {
       title: 'Dana Masuk',
-      value: formatRupiah(totalDanaMasuk),
+      value: formatRupiah(totalByStatus('Berhasil')),
       icon: Wallet,
       color: 'bg-green-100 text-green-700',
     },
     {
       title: 'Dana Ditahan',
-      value: formatRupiah(totalDanaDitahan),
+      value: formatRupiah(totalByStatus('Dana Ditahan')),
       icon: ShieldCheck,
       color: 'bg-blue-100 text-blue-700',
     },
     {
       title: 'Menunggu',
-      value: totalMenunggu.toString(),
+      value: countByStatus('Menunggu').toString(),
       icon: Clock,
       color: 'bg-orange-100 text-orange-700',
     },
     {
       title: 'Pembayaran Gagal',
-      value: totalGagal.toString(),
+      value: countByStatus('Gagal').toString(),
       icon: XCircle,
       color: 'bg-red-100 text-red-700',
     },
   ];
 
-  const getStatusStyle = (status: string) => {
-    switch (status) {
-      case 'Berhasil':
-        return 'bg-green-100 text-green-700';
-      case 'Dana Ditahan':
-        return 'bg-blue-100 text-blue-700';
-      case 'Menunggu':
-        return 'bg-orange-100 text-orange-700';
-      default:
-        return 'bg-red-100 text-red-700';
-    }
-  };
-
   return (
     <div className="space-y-5">
-
       {/* HEADER */}
       <div>
         <h1 className="text-xl font-bold text-slate-900">
@@ -127,6 +168,12 @@ export default function PembayaranPage() {
           Pantau transaksi dan pengelolaan dana pelanggan QURBANKAN.
         </p>
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+          <p className="text-xs text-red-700">{error}</p>
+        </div>
+      )}
 
       {/* RINGKASAN */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -143,7 +190,9 @@ export default function PembayaranPage() {
               </div>
 
               <div>
-                <p className="text-xs text-slate-500">{item.title}</p>
+                <p className="text-xs text-slate-500">
+                  {item.title}
+                </p>
                 <h2 className="text-lg font-bold text-slate-900 mt-1">
                   {item.value}
                 </h2>
@@ -162,15 +211,14 @@ export default function PembayaranPage() {
             Sistem Rekening Bersama
           </h3>
           <p className="text-xs text-green-800 mt-1">
-            Dana pembayaran pelanggan ditahan sementara sampai
-            proses verifikasi hewan dan ketentuan transaksi terpenuhi.
+            Dana pembayaran pelanggan ditahan sementara sampai proses
+            verifikasi hewan dan ketentuan transaksi terpenuhi.
           </p>
         </div>
       </div>
 
       {/* DAFTAR PEMBAYARAN */}
       <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
-
         <div className="mb-4">
           <h2 className="font-bold text-sm text-slate-900">
             Riwayat Pembayaran
@@ -182,7 +230,7 @@ export default function PembayaranPage() {
 
         {/* FILTER */}
         <div className="flex flex-wrap gap-2 mb-4">
-          {filters.map((filter) => (
+          {FILTERS.map((filter) => (
             <button
               key={filter}
               onClick={() => setActiveFilter(filter)}
@@ -227,8 +275,12 @@ export default function PembayaranPage() {
                 <th className="px-3 py-3 font-semibold rounded-l-lg">
                   ID TRANSAKSI
                 </th>
-                <th className="px-3 py-3 font-semibold">NO. PESANAN</th>
-                <th className="px-3 py-3 font-semibold">PELANGGAN</th>
+                <th className="px-3 py-3 font-semibold">
+                  NO. PESANAN
+                </th>
+                <th className="px-3 py-3 font-semibold">
+                  PELANGGAN
+                </th>
                 <th className="px-3 py-3 font-semibold">METODE</th>
                 <th className="px-3 py-3 font-semibold">TANGGAL</th>
                 <th className="px-3 py-3 font-semibold">TOTAL</th>
@@ -240,33 +292,21 @@ export default function PembayaranPage() {
             </thead>
 
             <tbody className="divide-y divide-slate-100">
-              {filteredPayments.map((payment) => (
-                <tr key={payment.id} className="hover:bg-slate-50">
-
+              {filteredPayments.map((payment, index) => (
+                <tr
+                  key={`${payment.id}-${index}`}
+                  className="hover:bg-slate-50"
+                >
                   <td className="px-3 py-4 font-medium text-slate-800">
                     #{payment.id}
                   </td>
-
-                  <td className="px-3 py-4">
-                    #{payment.order}
-                  </td>
-
-                  <td className="px-3 py-4">
-                    {payment.buyer}
-                  </td>
-
-                  <td className="px-3 py-4">
-                    {payment.method}
-                  </td>
-
-                  <td className="px-3 py-4">
-                    {payment.date}
-                  </td>
-
+                  <td className="px-3 py-4">#{payment.order}</td>
+                  <td className="px-3 py-4">{payment.buyer}</td>
+                  <td className="px-3 py-4">{payment.method}</td>
+                  <td className="px-3 py-4">{payment.date}</td>
                   <td className="px-3 py-4 font-medium">
                     {payment.amount}
                   </td>
-
                   <td className="px-3 py-4">
                     <span
                       className={`px-2 py-1 rounded-full text-[10px] ${getStatusStyle(payment.status)}`}
@@ -274,7 +314,6 @@ export default function PembayaranPage() {
                       {payment.status}
                     </span>
                   </td>
-
                   <td className="px-3 py-4">
                     <button
                       onClick={() => setDetailData(payment)}
@@ -284,7 +323,6 @@ export default function PembayaranPage() {
                       <Eye size={16} />
                     </button>
                   </td>
-
                 </tr>
               ))}
 
@@ -294,9 +332,13 @@ export default function PembayaranPage() {
                     colSpan={8}
                     className="text-center py-8 text-slate-400"
                   >
-                    {payments.length === 0
-                      ? 'Belum ada data pembayaran.'
-                      : 'Data pembayaran tidak ditemukan.'}
+                    {loading
+                      ? 'Memuat data...'
+                      : error
+                        ? 'Gagal memuat data pembayaran.'
+                        : payments.length === 0
+                          ? 'Belum ada data pembayaran.'
+                          : 'Data pembayaran tidak ditemukan.'}
                   </td>
                 </tr>
               )}
@@ -307,7 +349,6 @@ export default function PembayaranPage() {
         <p className="text-xs text-slate-500 mt-4">
           Menampilkan {filteredPayments.length} data pembayaran.
         </p>
-
       </div>
 
       {/* DETAIL PEMBAYARAN */}
@@ -317,7 +358,6 @@ export default function PembayaranPage() {
           onClose={() => setDetailData(null)}
         />
       )}
-
     </div>
   );
 }

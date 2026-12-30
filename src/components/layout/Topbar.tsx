@@ -1,5 +1,6 @@
 
-import { Search, LogOut } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {  LogOut, Clock, CalendarDays } from 'lucide-react';
 
 type TopbarProps = {
   onLogout: () => void;
@@ -10,7 +11,17 @@ type TopbarProps = {
 };
 
 export default function Topbar({ onLogout, user }: TopbarProps) {
-  // Mengambil inisial nama pengguna
+  const [now, setNow] = useState(new Date());
+
+  // Memperbarui jam setiap detik
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
   const initials = user.name
     ?.trim()
     .split(/\s+/)
@@ -18,7 +29,6 @@ export default function Topbar({ onLogout, user }: TopbarProps) {
     .map((word) => word[0]?.toUpperCase())
     .join('') || 'AD';
 
-  // Menentukan label role
   const roleLabel =
     user.role === 'admin'
       ? 'Admin Pengelola'
@@ -26,18 +36,58 @@ export default function Topbar({ onLogout, user }: TopbarProps) {
         ? 'Peternak'
         : user.role;
 
+  const dateLabel = now.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const timeLabel = now.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-5 lg:px-7 flex items-center justify-between sticky top-0 z-20">
+    <header className="min-h-16 bg-white border-b border-slate-200 px-5 lg:px-7 py-2 flex items-center justify-between gap-4 sticky top-0 z-20">
 
-      {/* Search Bar */}
-      <div className="relative w-full max-w-sm">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 
-        <input
-          type="text"
-          placeholder="Cari pengguna, pesanan, atau hewan..."
-          className="w-full pl-9 pr-4 py-2.5 bg-[#F6F8F7] border border-slate-200 rounded-xl text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#145331]/15 focus:border-[#145331] transition-all"
-        />
+      {/* Tanggal dan Jam */}
+      <div className="flex items-center gap-3 lg:gap-5">
+
+        <div className="hidden sm:flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-green-50 text-[#145331] flex items-center justify-center">
+            <CalendarDays className="w-4 h-4" />
+          </div>
+
+          <div>
+            <p className="text-[11px] text-slate-400">
+              Tanggal Hari Ini
+            </p>
+            <p className="text-xs font-semibold text-slate-700 capitalize">
+              {dateLabel}
+            </p>
+          </div>
+        </div>
+
+        <div className="hidden sm:block w-px h-8 bg-slate-200" />
+
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-green-50 text-[#145331] flex items-center justify-center">
+            <Clock className="w-4 h-4" />
+          </div>
+
+          <div>
+            <p className="text-[11px] text-slate-400">
+              Waktu Sekarang
+            </p>
+            <p className="text-sm font-bold text-[#145331] tabular-nums">
+              {timeLabel}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* User Profile */}
@@ -66,7 +116,7 @@ export default function Topbar({ onLogout, user }: TopbarProps) {
           title="Keluar"
           className="p-2.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
         >
-          <LogOut className="w-4.25 h-4.25" />
+          <LogOut className="w-4 h-4" />
         </button>
 
       </div>
