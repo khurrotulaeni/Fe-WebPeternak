@@ -260,7 +260,7 @@ function App() {
       onLogout={handleLogout}
       user={user}
     >
-      {activePage === 'dashboard' && <DashboardPage />}
+      {activePage === 'dashboard' && <DashboardPage onNavigate={handleNavigate} />}
       {activePage === 'pesanan' && <PesananPage />}
       {activePage === 'pengiriman' && <PengirimanPage />}
       {activePage === 'pembayaran' && <PembayaranPage />}

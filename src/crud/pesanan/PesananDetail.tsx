@@ -1,5 +1,5 @@
 
-type Pesanan = {
+export type PesananDetailData = {
   id: string;
   buyer: string;
   animal: string;
@@ -10,7 +10,7 @@ type Pesanan = {
 };
 
 type PesananDetailProps = {
-  data: Pesanan;
+  data: PesananDetailData;
   onClose: () => void;
 };
 
@@ -18,6 +18,15 @@ export default function PesananDetail({
   data,
   onClose,
 }: PesananDetailProps) {
+  const rows = [
+    ['No. Pesanan', data.id],
+    ['Pembeli', data.buyer],
+    ['Hewan', data.animal],
+    ['Peternak', data.farmer],
+    ['Total', data.total],
+    ['Pembayaran', data.payment],
+  ];
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-lg rounded-xl bg-white p-5 shadow-lg">
@@ -34,30 +43,18 @@ export default function PesananDetail({
         </div>
 
         <div className="space-y-3 text-sm">
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-500">No. Pesanan</span>
-            <span className="font-medium">{data.id}</span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Pembeli</span>
-            <span className="font-medium">{data.buyer}</span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Hewan</span>
-            <span className="font-medium">{data.animal}</span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Peternak</span>
-            <span className="font-medium">{data.farmer}</span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Total</span>
-            <span className="font-medium">{data.total}</span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Pembayaran</span>
-            <span className="font-medium">{data.payment}</span>
-          </div>
+          {rows.map(([label, value]) => (
+            <div
+              key={label}
+              className="flex justify-between gap-4"
+            >
+              <span className="text-slate-500">{label}</span>
+              <span className="text-right font-medium text-slate-800">
+                {value}
+              </span>
+            </div>
+          ))}
+
           <div className="flex justify-between gap-4">
             <span className="text-slate-500">Status Pesanan</span>
             <span className="font-semibold text-green-800">

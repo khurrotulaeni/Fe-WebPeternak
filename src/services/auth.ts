@@ -22,7 +22,10 @@ export type FarmerProfile = {
   user?: User;
 };
 
-type AuthResult = { user: User; accessToken: string };
+type AuthResult = {
+  user: User;
+  accessToken: string;
+};
 
 export type RegisterInput = {
   name: string;
@@ -64,9 +67,25 @@ export async function getMyFarmerProfile(): Promise<FarmerProfile | null> {
 }
 
 export const applyFarmer = (input: ApplyFarmerInput) =>
-  api<FarmerProfile>('/farmers/apply', { method: 'POST', body: input });
+  api<FarmerProfile>('/farmers/apply', {
+    method: 'POST',
+    body: input,
+  });
 
-export const getFarmer = (id: number) => api<FarmerProfile>(`/farmers/${id}`);
+export const getFarmer = (id: number) =>
+  api<FarmerProfile>(`/farmers/${id}`);
 
 export const verifyFarmer = (id: number, isApproved: boolean) =>
-  api<FarmerProfile>(`/farmers/${id}/verify`, { method: 'PATCH', body: { isApproved } });
+  api<FarmerProfile>(`/farmers/${id}/verify`, {
+    method: 'PATCH',
+    body: { isApproved },
+  });
+
+// Mengambil seluruh data peternak untuk admin.
+export const getAllFarmers = (
+  status?: FarmerProfile['status']
+) => {
+  const query = status ? `?status=${status}` : '';
+
+  return api<FarmerProfile[]>(`/farmers/admin/applications${query}`);
+};

@@ -1,44 +1,39 @@
-
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
+  ShoppingCart,
+  Truck,
+  CreditCard,
+  Activity,
   Store,
   Beef,
-  ShoppingCart,
+  MessageSquareWarning,
+  ArrowUpRight,
   Clock,
-  TrendingUp,
   CheckCircle,
-  AlertCircle,
-  ClipboardList,
+  CalendarDays,
 } from 'lucide-react';
 
-type DashboardOrder = {
-  id: string;
-  buyer: string;
-  animal: string;
-  total?: number | string;
-  harga?: number | string;
-  status: string;
-};
+import { getAdminOrders, type AdminOrder } from '../services/orders';
+import { getAdminFarmers } from '../services/farmers';
 
-type DashboardRecord = Record<string, unknown>;
 
-const getStorageData = (key: string): DashboardRecord[] => {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
+type AdminPage =
+  | 'pesanan'
+  | 'pengiriman'
+  | 'pembayaran'
+  | 'scan'
+  | 'peternak'
+  | 'hewan'
+  | 'pengaduan';
+
+type DashboardPageProps = {
+  onNavigate: (page: AdminPage) => void;
 };
 
 const formatPrice = (value?: number | string) => {
   if (value === undefined || value === null || value === '') {
     return '-';
-  }
-
-  if (typeof value === 'string' && value.startsWith('Rp')) {
-    return value;
   }
 
   const numberValue = Number(value);
@@ -48,186 +43,378 @@ const formatPrice = (value?: number | string) => {
   return `Rp${numberValue.toLocaleString('id-ID')}`;
 };
 
-export default function DashboardPage() {
-  const [peternak] = useState(() =>
-    getStorageData('qurbankan_peternak')
-  );
+const statusLabels: Record<string, string> = {
+  pending: 'Menunggu Pembayaran',
+  paid: 'Dibayar',
+  processing: 'Diproses',
+  shipped: 'Dikirim',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan',
+  expired: 'Kedaluwarsa',
+};
 
-  const [hewan] = useState(() =>
-    getStorageData('qurbankan_hewan')
-  );
+const statusStyles: Record<string, string> = {
+  pending: 'bg-amber-50 text-amber-700',
+  paid: 'bg-emerald-50 text-emerald-700',
+  processing: 'bg-blue-50 text-blue-700',
+  shipped: 'bg-indigo-50 text-indigo-700',
+  completed: 'bg-green-50 text-green-700',
+  cancelled: 'bg-red-50 text-red-700',
+  expired: 'bg-slate-100 text-slate-600',
+};
 
-  const [orders] = useState<DashboardOrder[]>(() =>
-    getStorageData('qurbankan_pesanan') as DashboardOrder[]
-  );
+const formatDate = (date: string) => {
+  return new Date(date).toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+export default function DashboardPage({
+  onNavigate,
+}: DashboardPageProps) {
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [farmerCount, setFarmerCount] = useState<number | null>(null);
+  const [farmerLoading, setFarmerLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    getAdminOrders()
+      .then((result) => {
+        if (active) {
+          setOrders(Array.isArray(result) ? result : []);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengambil data dashboard.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const menunggu = orders.filter(
-    (item) =>
-      item.status === 'Menunggu Verifikasi' ||
-      item.status === 'Baru'
+    (order) => order.status === 'pending'
   ).length;
 
-  const diproses = orders.filter(
-    (item) => item.status === 'Diproses'
+  const dibayar = orders.filter(
+    (order) => order.status === 'paid'
   ).length;
 
-  const selesai = orders.filter(
-    (item) => item.status === 'Selesai'
+  const dikirim = orders.filter(
+    (order) => order.status === 'shipped'
   ).length;
+
+  // Mengambil jumlah peternak yang sudah diverifikasi
+useEffect(() => {
+  let active = true;
+
+  getAdminFarmers()
+    .then((result) => {
+      if (active) {
+        setFarmerCount(Array.isArray(result) ? result.length : 0);
+      }
+    })
+    .catch((err: unknown) => {
+      if (active) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengambil data peternak.'
+        );
+      }
+    })
+    .finally(() => {
+      if (active) setFarmerLoading(false);
+    });
+
+  return () => {
+    active = false;
+  };
+}, []);
 
   const statistics = [
     {
-      title: 'Total Peternak',
-      value: peternak.length,
-      description: 'Peternak terdaftar',
+      title: 'Pesanan',
+      description: 'Seluruh transaksi masuk',
+      value: loading ? '...' : orders.length.toLocaleString('id-ID'),
+      detail: `${menunggu} menunggu pembayaran`,
+      icon: ShoppingCart,
+      iconColor: 'text-blue-600',
+      iconBg: 'bg-blue-50',
+      page: 'pesanan' as const,
+    },
+    {
+      title: 'Pengiriman',
+      description: 'Pesanan dalam pengiriman',
+      value: loading ? '...' : dikirim.toLocaleString('id-ID'),
+      detail: 'Pesanan berstatus dikirim',
+      icon: Truck,
+      iconColor: 'text-indigo-600',
+      iconBg: 'bg-indigo-50',
+      page: 'pengiriman' as const,
+    },
+    {
+      title: 'Pembayaran',
+      description: 'Transaksi berhasil dibayar',
+      value: loading ? '...' : dibayar.toLocaleString('id-ID'),
+      detail: 'Pembayaran terkonfirmasi',
+      icon: CreditCard,
+      iconColor: 'text-emerald-600',
+      iconBg: 'bg-emerald-50',
+      page: 'pembayaran' as const,
+    },
+    {
+      title: 'Scan Kesehatan',
+      description: 'Pemantauan kondisi hewan',
+      value: '—',
+      detail: 'Data pemeriksaan kesehatan',
+      icon: Activity,
+      iconColor: 'text-orange-600',
+      iconBg: 'bg-orange-50',
+      page: 'scan' as const,
+    },
+    {
+      title: 'Peternak',
+      description: 'Data mitra peternak',
+      value: farmerLoading
+      ? '...'
+      : farmerCount?.toLocaleString('id-ID') ?? '—',
+      detail: 'Informasi peternak terdaftar',
       icon: Store,
-      color: 'bg-emerald-50 text-emerald-600',
+      iconColor: 'text-teal-600',
+      iconBg: 'bg-teal-50',
+      page: 'peternak' as const,
     },
     {
       title: 'Hewan Ternak',
-      value: hewan.length,
-      description: 'Hewan terdaftar',
+      description: 'Inventaris hewan marketplace',
+      value: '—',
+      detail: 'Data hewan yang terdaftar',
       icon: Beef,
-      color: 'bg-orange-50 text-orange-600',
+      iconColor: 'text-amber-600',
+      iconBg: 'bg-amber-50',
+      page: 'hewan' as const,
     },
     {
-      title: 'Total Pesanan',
-      value: orders.length,
-      description: 'Seluruh pesanan masuk',
-      icon: ShoppingCart,
-      color: 'bg-purple-50 text-purple-600',
-    },
-    {
-      title: 'Menunggu Verifikasi',
-      value: menunggu,
-      description: 'Pesanan perlu diperiksa',
-      icon: ClipboardList,
-      color: 'bg-amber-50 text-amber-600',
+      title: 'Pengaduan',
+      description: 'Laporan dari pengguna',
+      value: '—',
+      detail: 'Pemantauan laporan pengguna',
+      icon: MessageSquareWarning,
+      iconColor: 'text-rose-600',
+      iconBg: 'bg-rose-50',
+      page: 'pengaduan' as const,
     },
   ];
 
-  const orderSummary = [
-    {
-      title: 'Menunggu Verifikasi',
-      value: menunggu,
-      icon: Clock,
-      color: 'bg-amber-50 text-amber-600',
-    },
-    {
-      title: 'Sedang Diproses',
-      value: diproses,
-      icon: TrendingUp,
-      color: 'bg-blue-50 text-blue-600',
-    },
-    {
-      title: 'Pesanan Selesai',
-      value: selesai,
-      icon: CheckCircle,
-      color: 'bg-green-50 text-green-600',
-    },
-  ];
+  const latestOrders = [...orders]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() -
+        new Date(a.createdAt).getTime()
+    )
+    .slice(0, 5);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
 
       {/* HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
             Dashboard
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Ringkasan aktivitas marketplace QURBANKAN.
+            Pantau seluruh aktivitas pengelolaan marketplace QURBANKAN.
           </p>
         </div>
 
-        <span className="text-xs text-slate-400">
-          Admin Pengelola
-        </span>
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <CalendarDays size={15} />
+          Ringkasan aktivitas Admin
+        </div>
       </div>
 
-      {/* STATISTIK */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {statistics.map((item) => {
-          const Icon = item.icon;
+      {/* ERROR */}
+      {error && (
+        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          Gagal memuat data pesanan: {error}
+        </div>
+      )}
 
-          return (
-            <div
-              key={item.title}
-              className="bg-white rounded-xl p-4 border border-slate-200/70 shadow-sm hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">
-                    {item.title}
+      {/* MENU RINGKASAN */}
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-800">
+              Ringkasan Pengelolaan
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Pilih menu untuk melihat dan mengelola data lebih lanjut.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {statistics.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => onNavigate(item.page)}
+                className="group text-left bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all duration-200"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className={`p-3 rounded-xl ${item.iconBg}`}>
+                    <Icon size={21} className={item.iconColor} />
+                  </div>
+
+                  <ArrowUpRight
+                    size={18}
+                    className="text-slate-300 group-hover:text-emerald-600 transition-colors"
+                  />
+                </div>
+
+                <div className="mt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-slate-800">
+                      {item.title}
+                    </h3>
+
+                    <span className="text-2xl font-bold text-slate-900">
+                      {item.value}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-500 mt-1">
+                    {item.description}
                   </p>
 
-                  <h2 className="text-2xl font-bold text-slate-900 mt-2">
-                    {item.value.toLocaleString('id-ID')}
-                  </h2>
+                  <div className="border-t border-slate-100 mt-3 pt-3">
+                    <p className="text-xs text-slate-500">
+                      {item.detail}
+                    </p>
+                  </div>
                 </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-                <div className={`p-3 rounded-xl ${item.color}`}>
-                  <Icon size={21} />
-                </div>
-              </div>
+      {/* RINGKASAN STATUS PESANAN */}
+      <section className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-800">
+              Status Pesanan
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Gambaran kondisi transaksi marketplace.
+            </p>
+          </div>
 
-              <p className="text-xs text-slate-400 mt-3">
-                {item.description}
-              </p>
-            </div>
-          );
-        })}
-      </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('pesanan')}
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+          >
+            Lihat semua
+          </button>
+        </div>
 
-      {/* RINGKASAN PESANAN */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {orderSummary.map((item) => {
-          const Icon = item.icon;
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            {
+              title: 'Menunggu Pembayaran',
+              value: orders.filter((o) => o.status === 'pending').length,
+              icon: Clock,
+              color: 'text-amber-600',
+              bg: 'bg-amber-50',
+            },
+            {
+              title: 'Dibayar',
+              value: dibayar,
+              icon: CreditCard,
+              color: 'text-emerald-600',
+              bg: 'bg-emerald-50',
+            },
+            {
+              title: 'Diproses',
+              value: orders.filter((o) => o.status === 'processing').length,
+              icon: Activity,
+              color: 'text-blue-600',
+              bg: 'bg-blue-50',
+            },
+            {
+              title: 'Selesai',
+              value: orders.filter((o) => o.status === 'completed').length,
+              icon: CheckCircle,
+              color: 'text-green-600',
+              bg: 'bg-green-50',
+            },
+          ].map((item) => {
+            const Icon = item.icon;
 
-          return (
-            <div
-              key={item.title}
-              className="bg-white rounded-xl p-4 border border-slate-200/70 shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-2.5 rounded-lg ${item.color}`}>
-                  <Icon size={20} />
+            return (
+              <div
+                key={item.title}
+                className="flex items-center gap-3 rounded-lg bg-slate-50 p-3"
+              >
+                <div className={`p-2 rounded-lg ${item.bg}`}>
+                  <Icon size={18} className={item.color} />
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-lg font-bold text-slate-900">
+                    {loading ? '...' : item.value}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
                     {item.title}
                   </p>
-
-                  <h3 className="text-xl font-bold text-slate-900 mt-1">
-                    {item.value}
-                  </h3>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* PESANAN TERBARU */}
-      <div className="bg-white rounded-xl border border-slate-200/70 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-slate-900">
-                Pesanan Terbaru
-              </h2>
-
-              <p className="text-xs text-slate-500 mt-1">
-                Daftar transaksi dari marketplace QURBANKAN.
-              </p>
-            </div>
-
-            <span className="text-xs text-slate-500">
-              {orders.length} Pesanan
-            </span>
+      <section className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="px-5 py-4 flex items-center justify-between gap-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-bold text-slate-800">
+              Pesanan Terbaru
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Lima transaksi terakhir di marketplace.
+            </p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('pesanan')}
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap"
+          >
+            Lihat semua →
+          </button>
         </div>
 
         <div className="overflow-x-auto">
@@ -237,95 +424,84 @@ export default function DashboardPage() {
                 <th className="px-5 py-3 font-medium">ID Pesanan</th>
                 <th className="px-5 py-3 font-medium">Pembeli</th>
                 <th className="px-5 py-3 font-medium">Hewan</th>
-                <th className="px-5 py-3 font-medium">Harga</th>
+                <th className="px-5 py-3 font-medium">Tanggal</th>
+                <th className="px-5 py-3 font-medium">Total</th>
                 <th className="px-5 py-3 font-medium">Status</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-slate-100">
-              {orders.length > 0 ? (
-                orders.slice(-5).reverse().map((order) => (
-                  <tr
-                    key={order.id}
-                    className="hover:bg-slate-50 transition-colors"
-                  >
-                    <td className="px-5 py-3.5 font-medium text-slate-700">
-                      {order.id}
-                    </td>
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    Memuat data pesanan...
+                  </td>
+                </tr>
+              ) : latestOrders.length > 0 ? (
+                latestOrders.map((order) => {
+                  const animalNames = order.items
+                    ?.map((item) => item.livestock?.title)
+                    .filter(Boolean)
+                    .join(', ');
 
-                    <td className="px-5 py-3.5">
-                      {order.buyer || '-'}
-                    </td>
+                  return (
+                    <tr
+                      key={order.id}
+                      className="hover:bg-slate-50 transition-colors"
+                    >
+                      <td className="px-5 py-3.5 font-medium text-slate-700 whitespace-nowrap">
+                        {order.orderNumber || order.id}
+                      </td>
 
-                    <td className="px-5 py-3.5">
-                      {order.animal || '-'}
-                    </td>
+                      <td className="px-5 py-3.5 text-slate-700">
+                        {order.buyer?.name || '-'}
+                      </td>
 
-                    <td className="px-5 py-3.5 font-medium">
-                      {formatPrice(order.total ?? order.harga)}
-                    </td>
+                      <td className="px-5 py-3.5 text-slate-700">
+                        {animalNames || '-'}
+                      </td>
 
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          order.status === 'Selesai'
-                            ? 'bg-green-100 text-green-700'
-                            : order.status === 'Diproses'
-                            ? 'bg-blue-100 text-blue-700'
-                            : 'bg-amber-100 text-amber-700'
-                        }`}
-                      >
-                        {order.status || '-'}
-                      </span>
-                    </td>
-                  </tr>
-                ))
+                      <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap">
+                        {formatDate(order.createdAt)}
+                      </td>
+
+                      <td className="px-5 py-3.5 font-medium text-slate-700 whitespace-nowrap">
+                        {formatPrice(order.totalAmount)}
+                      </td>
+
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${
+                            statusStyles[order.status] ||
+                            'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {statusLabels[order.status] || order.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-12 text-center"
-                  >
-                    <div className="flex flex-col items-center gap-2">
-                      <ShoppingCart
-                        size={30}
-                        className="text-slate-300"
-                      />
-
-                      <p className="text-sm font-medium text-slate-500">
-                        Belum ada pesanan
-                      </p>
-
-                      <p className="text-xs text-slate-400">
-                        Data pesanan akan muncul setelah ada transaksi.
-                      </p>
-                    </div>
+                  <td colSpan={6} className="px-5 py-12 text-center">
+                    <ShoppingCart
+                      size={28}
+                      className="mx-auto text-slate-300 mb-2"
+                    />
+                    <p className="text-sm font-medium text-slate-500">
+                      Belum ada pesanan
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Pesanan akan muncul setelah ada transaksi.
+                    </p>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
-
-      {/* INFORMASI */}
-      <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-start gap-3">
-        <AlertCircle
-          className="text-emerald-700 mt-0.5 shrink-0"
-          size={20}
-        />
-
-        <div>
-          <h3 className="text-sm font-semibold text-emerald-900">
-            Informasi Admin
-          </h3>
-
-          <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
-            Pastikan setiap pesanan dan kelayakan hewan diperiksa
-            sebelum transaksi dinyatakan selesai.
-          </p>
-        </div>
-      </div>
+      </section>
 
     </div>
   );

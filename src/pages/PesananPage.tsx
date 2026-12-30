@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Package,
   Truck,
@@ -7,62 +7,163 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Pencil,
   Eye,
+  RefreshCw,
 } from 'lucide-react';
 
-import PesananForm from '../crud/pesanan/PesananForm';
-import PesananDetail from '../crud/pesanan/PesananDetail';
+import PesananDetail, {
+  type PesananDetailData,
+} from '../crud/pesanan/PesananDetail';
 
-type Pesanan = {
-  id: string;
-  buyer: string;
-  animal: string;
-  farmer: string;
-  total: string;
-  payment: string;
-  status: string;
-};
+import {
+  getAdminOrders,
+  type AdminOrder,
+  type OrderStatus,
+} from '../services/orders';
 
 const filters = [
-  'Semua',
-  'Baru',
-  'Diproses',
-  'Dikirim',
-  'Selesai',
-  'Dibatalkan',
+  { label: 'Semua', value: 'all' },
+  { label: 'Baru', value: 'pending' },
+  { label: 'Dibayar', value: 'paid' },
+  { label: 'Diproses', value: 'processing' },
+  { label: 'Dikirim', value: 'shipped' },
+  { label: 'Selesai', value: 'completed' },
+  { label: 'Dibatalkan', value: 'cancelled' },
+  { label: 'Kedaluwarsa', value: 'expired' },
 ];
 
-export default function PesananPage() {
-  const [orders, setOrders] = useState<Pesanan[]>(() => {
-    const saved = localStorage.getItem('qurbankan_pesanan');
-    return saved ? JSON.parse(saved) : [];
-  });
+const statusLabels: Record<OrderStatus, string> = {
+  pending: 'Baru',
+  paid: 'Dibayar',
+  processing: 'Diproses',
+  shipped: 'Dikirim',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan',
+  expired: 'Kedaluwarsa',
+};
 
-  const [activeFilter, setActiveFilter] = useState('Semua');
+const getStatusStyle = (status: OrderStatus) => {
+  switch (status) {
+    case 'pending':
+      return 'bg-orange-100 text-orange-700';
+    case 'paid':
+      return 'bg-emerald-100 text-emerald-700';
+    case 'processing':
+      return 'bg-blue-100 text-blue-700';
+    case 'shipped':
+      return 'bg-indigo-100 text-indigo-700';
+    case 'completed':
+      return 'bg-green-100 text-green-700';
+    default:
+      return 'bg-red-100 text-red-700';
+  }
+};
+
+const formatRupiah = (value: number | string) =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+
+const mapOrder = (order: AdminOrder): PesananDetailData => {
+  const animals = order.items
+    ?.map((item) => item.livestock?.title)
+    .filter(Boolean);
+
+  const farmers = order.items
+    ?.map((item) => item.livestock?.seller?.storeName)
+    .filter(Boolean);
+
+  return {
+    id: order.orderNumber,
+    buyer: order.buyer?.name ?? 'Tidak diketahui',
+    animal: animals?.join(', ') || 'Tidak ada data hewan',
+    farmer: [...new Set(farmers)].join(', ') || 'Tidak diketahui',
+    total: formatRupiah(order.totalAmount),
+    payment: 'Belum tersedia',
+    status: statusLabels[order.status] ?? order.status,
+  };
+};
+
+export default function PesananPage() {
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeFilter, setActiveFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-
-  const [detailData, setDetailData] = useState<Pesanan | null>(null);
-  const [editData, setEditData] = useState<Pesanan | null>(null);
-
-  useEffect(() => {
-    localStorage.setItem('qurbankan_pesanan', JSON.stringify(orders));
-  }, [orders]);
+  const [detailData, setDetailData] =
+    useState<PesananDetailData | null>(null);
 
   const pageSize = 6;
 
+  const loadOrders = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const result = await getAdminOrders();
+      setOrders(Array.isArray(result) ? result : []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengambil data pesanan.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+  const controller = new AbortController();
+
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const result = await getAdminOrders();
+
+      if (!controller.signal.aborted) {
+        setOrders(Array.isArray(result) ? result : []);
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengambil data pesanan.'
+        );
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  };
+
+  void fetchOrders();
+
+  return () => {
+    controller.abort();
+  };
+}, []);
+
   const filteredOrders = orders.filter((order) => {
     const matchesFilter =
-      activeFilter === 'Semua' || order.status === activeFilter;
+      activeFilter === 'all' || order.status === activeFilter;
 
     const keyword = search.toLowerCase();
 
+    const detail = mapOrder(order);
+
     const matchesSearch =
-      order.id.toLowerCase().includes(keyword) ||
-      order.buyer.toLowerCase().includes(keyword) ||
-      order.animal.toLowerCase().includes(keyword) ||
-      order.farmer.toLowerCase().includes(keyword);
+      order.orderNumber.toLowerCase().includes(keyword) ||
+      detail.buyer.toLowerCase().includes(keyword) ||
+      detail.animal.toLowerCase().includes(keyword) ||
+      detail.farmer.toLowerCase().includes(keyword);
 
     return matchesFilter && matchesSearch;
   });
@@ -80,76 +181,47 @@ export default function PesananPage() {
   const summary = [
     {
       title: 'Baru',
-      value: orders.filter((order) => order.status === 'Baru').length,
+      value: orders.filter((o) => o.status === 'pending').length,
       icon: Package,
     },
     {
       title: 'Diproses',
-      value: orders.filter((order) => order.status === 'Diproses').length,
+      value: orders.filter((o) => o.status === 'processing').length,
       icon: Package,
     },
     {
       title: 'Dikirim',
-      value: orders.filter((order) => order.status === 'Dikirim').length,
+      value: orders.filter((o) => o.status === 'shipped').length,
       icon: Truck,
     },
     {
       title: 'Selesai',
-      value: orders.filter((order) => order.status === 'Selesai').length,
+      value: orders.filter((o) => o.status === 'completed').length,
       icon: Check,
     },
   ];
 
-  const handleUpdate = (data: { status: string; payment: string }) => {
-    if (!editData) return;
-
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.id === editData.id
-          ? { ...order, ...data }
-          : order
-      )
-    );
-
-    setEditData(null);
-  };
-
-  const getStatusStyle = (status: string) => {
-    switch (status) {
-      case 'Baru':
-        return 'bg-orange-100 text-orange-700';
-      case 'Diproses':
-        return 'bg-blue-100 text-blue-700';
-      case 'Dikirim':
-        return 'bg-indigo-100 text-indigo-700';
-      case 'Selesai':
-        return 'bg-green-100 text-green-700';
-      default:
-        return 'bg-red-100 text-red-700';
-    }
-  };
-
-  const getPaymentStyle = (payment: string) => {
-    switch (payment) {
-      case 'Lunas':
-        return 'bg-green-100 text-green-700';
-      case 'Menunggu':
-        return 'bg-orange-100 text-orange-700';
-      default:
-        return 'bg-red-100 text-red-700';
-    }
-  };
-
   return (
     <div className="space-y-5">
       {/* HEADER */}
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">
-          Pemantauan Pesanan
-        </h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Pantau seluruh pesanan dan status pembayarannya.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            Pemantauan Pesanan
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Pantau seluruh pesanan dan status pembayarannya.
+          </p>
+        </div>
+
+        <button
+          onClick={() => void loadOrders()}
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw size={14} />
+          Muat Ulang
+        </button>
       </div>
 
       {/* RINGKASAN */}
@@ -167,7 +239,9 @@ export default function PesananPage() {
               </div>
 
               <div>
-                <p className="text-xs text-slate-500">{item.title}</p>
+                <p className="text-xs text-slate-500">
+                  {item.title}
+                </p>
                 <h2 className="text-xl font-bold text-slate-900">
                   {item.value}
                 </h2>
@@ -187,18 +261,18 @@ export default function PesananPage() {
         <div className="mb-4 flex flex-wrap gap-2">
           {filters.map((filter) => (
             <button
-              key={filter}
+              key={filter.value}
               onClick={() => {
-                setActiveFilter(filter);
+                setActiveFilter(filter.value);
                 setCurrentPage(1);
               }}
               className={`rounded-full border px-3 py-1.5 text-xs transition ${
-                activeFilter === filter
+                activeFilter === filter.value
                   ? 'border-green-800 bg-green-800 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-green-50'
               }`}
             >
-              {filter}
+              {filter.label}
             </button>
           ))}
         </div>
@@ -227,6 +301,19 @@ export default function PesananPage() {
           </div>
         </div>
 
+        {/* ERROR */}
+        {error && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            {error}
+            <button
+              onClick={() => void loadOrders()}
+              className="ml-2 font-semibold underline"
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+
         {/* TABEL */}
         <div className="overflow-x-auto">
           <table className="w-full whitespace-nowrap text-left text-xs">
@@ -248,61 +335,67 @@ export default function PesananPage() {
             </thead>
 
             <tbody className="divide-y divide-slate-100">
-              {displayedOrders.map((order) => (
-                <tr key={order.id} className="hover:bg-slate-50">
-                  <td className="px-3 py-4 font-medium text-slate-800">
-                    #{order.id}
-                  </td>
-                  <td className="px-3 py-4">{order.buyer}</td>
-                  <td className="px-3 py-4">{order.animal}</td>
-                  <td className="px-3 py-4">{order.farmer}</td>
-                  <td className="px-3 py-4 font-medium">{order.total}</td>
-
-                  <td className="px-3 py-4">
-                    <span
-                      className={`rounded-full px-2 py-1 text-[10px] ${getPaymentStyle(order.payment)}`}
-                    >
-                      {order.payment}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-4">
-                    <span
-                      className={`rounded-full px-2 py-1 text-[10px] ${getStatusStyle(order.status)}`}
-                    >
-                      {order.status}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-4">
-                    <div className="flex items-center justify-center gap-3">
-                      <button
-                        onClick={() => setDetailData(order)}
-                        title="Detail"
-                        className="text-blue-700 hover:text-blue-900"
-                      >
-                        <Eye size={16} />
-                      </button>
-
-                      <button
-                        onClick={() => setEditData(order)}
-                        title="Ubah status"
-                        className="text-green-800 hover:text-green-950"
-                      >
-                        <Pencil size={16} />
-                      </button>
-                    </div>
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                    Mengambil data pesanan...
                   </td>
                 </tr>
-              ))}
+              ) : (
+                displayedOrders.map((order) => {
+                  const data = mapOrder(order);
 
-              {displayedOrders.length === 0 && (
+                  return (
+                    <tr
+                      key={order.id}
+                      className="hover:bg-slate-50"
+                    >
+                      <td className="px-3 py-4 font-medium text-slate-800">
+                        #{order.orderNumber}
+                      </td>
+                      <td className="px-3 py-4">{data.buyer}</td>
+                      <td className="px-3 py-4">{data.animal}</td>
+                      <td className="px-3 py-4">{data.farmer}</td>
+                      <td className="px-3 py-4 font-medium">
+                        {data.total}
+                      </td>
+                      <td className="px-3 py-4">
+                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">
+                          Belum tersedia
+                        </span>
+                      </td>
+                      <td className="px-3 py-4">
+                        <span
+                          className={`rounded-full px-2 py-1 text-[10px] ${getStatusStyle(order.status)}`}
+                        >
+                          {statusLabels[order.status] ?? order.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-4">
+                        <div className="flex justify-center">
+                          <button
+                            onClick={() => setDetailData(data)}
+                            title="Detail"
+                            className="text-blue-700 hover:text-blue-900"
+                          >
+                            <Eye size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+
+              {!loading && displayedOrders.length === 0 && (
                 <tr>
                   <td
                     colSpan={8}
                     className="py-8 text-center text-slate-400"
                   >
-                    Belum ada data pesanan.
+                    {error
+                      ? 'Data pesanan belum dapat dimuat.'
+                      : 'Belum ada data pesanan.'}
                   </td>
                 </tr>
               )}
@@ -320,15 +413,21 @@ export default function PesananPage() {
           <div className="flex gap-2">
             <button
               disabled={currentPage === 1}
-              onClick={() => setCurrentPage((page) => page - 1)}
+              onClick={() =>
+                setCurrentPage((page) => Math.max(1, page - 1))
+              }
               className="rounded-full border border-slate-200 p-2 hover:bg-slate-50 disabled:opacity-40"
             >
               <ChevronLeft size={15} />
             </button>
 
             <button
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((page) => page + 1)}
+              disabled={currentPage >= totalPages}
+              onClick={() =>
+                setCurrentPage((page) =>
+                  Math.min(totalPages, page + 1)
+                )
+              }
               className="rounded-full border border-slate-200 p-2 hover:bg-slate-50 disabled:opacity-40"
             >
               <ChevronRight size={15} />
@@ -342,18 +441,6 @@ export default function PesananPage() {
         <PesananDetail
           data={detailData}
           onClose={() => setDetailData(null)}
-        />
-      )}
-
-      {/* MODAL EDIT */}
-      {editData && (
-        <PesananForm
-          initialData={{
-            status: editData.status,
-            payment: editData.payment,
-          }}
-          onSubmit={handleUpdate}
-          onClose={() => setEditData(null)}
         />
       )}
     </div>
